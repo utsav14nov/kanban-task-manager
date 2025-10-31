@@ -1,0 +1,5 @@
+{
+  "name": "Kanban Task Manager",
+  "description": "A responsive Kanban board application for managing tasks and workflows across different project boards. It features a clean, modern interface with light and dark modes.",
+  "requestFramePermissions": []
+}
