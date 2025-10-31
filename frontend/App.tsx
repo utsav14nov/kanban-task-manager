@@ -30,12 +30,12 @@ const AppContent: React.FC = () => {
 
   const activeBoard = state.boards[state.activeBoardIndex];
 
-  const handleAddBoard = (boardName: string) => {
+  const handleAddBoard = async (boardName: string) => {
     const newBoard: Board = {
       name: boardName,
       columns: [],
     };
-    addBoard(newBoard);
+    await addBoard(newBoard);
     setIsAddBoardModalOpen(false);
   };
 

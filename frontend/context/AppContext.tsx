@@ -26,14 +26,14 @@ const AppContext = createContext<{
   state: AppState;
   dispatch: React.Dispatch<Action>;
   setActiveBoardIndex: (index: number) => void;
-  addBoard: (board: Board) => void;
+  addBoard: (board: Board) => Promise<void>;
   addColumn: (columnName: string) => Promise<void>;
   addTask: (task: Task, columnId: number) => Promise<void>;
 }>({
   state: initialState,
   dispatch: () => null,
   setActiveBoardIndex: () => {},
-  addBoard: () => {},
+  addBoard: async () => {},
   addColumn: async () => {},
   addTask: async () => {},
 });
@@ -46,10 +46,14 @@ const appReducer = (state: AppState, action: Action): AppState => {
         activeBoardIndex: action.payload,
       };
     case 'SET_BOARDS':
+      // Preserve active board index if still valid, otherwise reset to 0
+      const preservedIndex = state.activeBoardIndex < action.payload.length 
+        ? state.activeBoardIndex 
+        : 0;
       return {
         ...state,
         boards: action.payload,
-        activeBoardIndex: 0,
+        activeBoardIndex: preservedIndex,
       };
     case 'ADD_BOARD':
         const newBoards = [...state.boards, action.payload];
@@ -107,8 +111,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     dispatch({ type: 'SET_ACTIVE_BOARD', payload: index });
   };
 
-  const addBoard = (board: Board) => {
-    dispatch({ type: 'ADD_BOARD', payload: board });
+  const addBoard = async (board: Board) => {
+    await apiPost('/api/boards', { name: board.name });
+    // Refresh boards from backend to get updated data
+    const refreshedBoards = await fetchInitialBoards();
+    // Find the newly created board and set it as active
+    const newBoardIndex = refreshedBoards.findIndex(b => b.name === board.name);
+    dispatch({ type: 'SET_BOARDS', payload: refreshedBoards });
+    if (newBoardIndex >= 0) {
+      dispatch({ type: 'SET_ACTIVE_BOARD', payload: newBoardIndex });
+    }
   };
   
   const addColumn = async (columnName: string) => {
@@ -118,7 +130,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const boardId = active?.id;
     if (!boardId) return;
     await apiPost('/api/columns', { name: columnName, board_id: boardId });
-    dispatch({ type: 'ADD_COLUMN', payload: columnName });
+    // Refresh boards from backend to get updated data
+    const refreshedBoards = await fetchInitialBoards();
+    dispatch({ type: 'SET_BOARDS', payload: refreshedBoards });
   };
 
   const addTask = async (task: Task, columnId: number) => {
@@ -139,7 +153,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       column_id: columnId,
     });
 
-    dispatch({ type: 'ADD_TASK', payload: task });
+    // Refresh boards from backend to get updated data
+    const refreshedBoards = await fetchInitialBoards();
+    dispatch({ type: 'SET_BOARDS', payload: refreshedBoards });
   };
 
   return (
